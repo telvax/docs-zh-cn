@@ -21,6 +21,8 @@ Translation of the documentation in [telvax/telvax](https://github.com/telvax/te
 |---|---|
 | `docs/guide/tour.md` | translated from `telvax/telvax@1c88355` |
 | `docs/guide/use-cases.md` | translated from `telvax/telvax@664d389` |
+| `docs/guide/models.md` | translated from `telvax/telvax@a8d67dd` |
+| `docs/reference/std.json` | the new `onnx`, `tokenize` and `http` segments of the std reference translated from `telvax/telvax@a8d67dd` (34 of 729 texts; the rest stay English) |
 | `docs/guide/stability.md` | translated from `telvax/telvax@0524f5d` |
 | `docs/reference/cli.md` | translated from `telvax/telvax@4c5a64d` |
 | `CODE_OF_CONDUCT.md` of telvax/telvax | translated in `docs/about/code-of-conduct.md` from `telvax/telvax@2134c83`, based on the official translation of the Contributor Covenant 2.1 |

@@ -1,0 +1,138 @@
+{
+  "module.http": {
+    "en": "75e19726e2ff6377",
+    "text": "供 `@endpoint` 函数使用的 HTTP 状态值，以及用于发起请求的 `std.http.client`：`get`、`head`、`delete`、`post` 和 `put`。"
+  },
+  "fn.std::http::client::get": {
+    "en": "ff9c7be6884b0efb",
+    "text": "发送 `GET` 请求并返回响应。任何状态都是响应（`Ok`），包括 404 或 500：请查看 `status()` 或 `ok()`。只有未获得响应的请求（连接失败、30 秒超时、无效的 URL）才是 `Err`，并附带原因。不会跟随重定向：响应就是带有 `location` 头的 3xx。读取的正文限制为 256 MB。在 `telvax serve` 的请求内部，它会发送一个 `traceparent` 头，其中包含该请求的追踪信息和一个新的 span，以便被调用的服务加入该追踪（如果 `headers` 中已有 `traceparent`，则保留它）。在所有模式下（无论是否 `--live`）都需要 `net`，因此测试中用 `std.test.mock` 替换它。"
+  },
+  "fn.std::http::client::head": {
+    "en": "f4bb79bfc7dd7edd",
+    "text": "与 `get` 相同，但使用 `HEAD`：只返回头部和状态，没有正文。需要 `net`。"
+  },
+  "fn.std::http::client::delete": {
+    "en": "0cbb3ff2a4243026",
+    "text": "与 `get` 相同，但使用 `DELETE`。需要 `net`。"
+  },
+  "fn.std::http::client::post": {
+    "en": "191059bb7023ad70",
+    "text": "与 `get` 相同，但使用 `POST`。正文是 `Text`（按其 UTF-8 字节发送）或 `Bytes`；不会自动添加 `content-type`，因此当服务器需要时请在 `headers` 中指定。需要 `net`。"
+  },
+  "fn.std::http::client::put": {
+    "en": "51d0cb2c5490f434",
+    "text": "与 `post` 相同，但使用 `PUT`。需要 `net`。"
+  },
+  "fn.std::http::client::HttpResponse::new": {
+    "en": "6346d92a2b209ed3",
+    "text": "由程序构造的响应，用于通过 `std.test.mock` 替换对 `std.http.client` 的调用的测试：`std.test.mock(\"std.http.client.get\", (url, headers) => Ok(HttpResponse.new(200, \"{}\", {})))`。头部名称保持小写，与服务器返回的响应一致。"
+  },
+  "fn.std::http::Status::BadRequest": {
+    "en": "42330b3a8ce0dd36",
+    "text": "HTTP 400。将其作为 `@endpoint` 函数的 `Err` 返回，就会以该状态响应。"
+  },
+  "fn.std::http::Status::Unauthorized": {
+    "en": "9b63b43414d03bed",
+    "text": "HTTP 401。"
+  },
+  "fn.std::http::Status::Forbidden": {
+    "en": "9b5d143414cac05f",
+    "text": "HTTP 403。"
+  },
+  "fn.std::http::Status::NotFound": {
+    "en": "9b6e123414d9302c",
+    "text": "HTTP 404。"
+  },
+  "fn.std::http::Status::Unprocessable": {
+    "en": "8aede0340bbc51f4",
+    "text": "HTTP 422。"
+  },
+  "fn.std::http::Response::new": {
+    "en": "5b88a5bcc63bbded",
+    "text": "状态为 200、无头部且 `body` 以 JSON 写入的响应。"
+  },
+  "fn.std::http::Response::text": {
+    "en": "7af3e8b20eb1e7ff",
+    "text": "状态为 200 的响应，其正文是原文文本，不写成 JSON，并带有 `content-type: text/plain; charset=utf-8`。`.status` 和 `.header` 的用法与任何 `Response` 相同；`.header(\"content-type\", ...)` 会替换内容类型。"
+  },
+  "fn.std::http::Response::html": {
+    "en": "92949b384b0f1d58",
+    "text": "与 `text` 相同，但使用 `content-type: text/html; charset=utf-8`：一个网页。"
+  },
+  "fn.std::http::Response::bytes": {
+    "en": "0de3852662eabb82",
+    "text": "状态为 200 的响应，其正文是原始字节，并带有指定的 `content-type`：图片、PDF 或供下载的文件（可添加 `.header(\"content-disposition\", \"attachment; filename=report.csv\")`）。内容类型为空会报错。"
+  },
+  "fn.std::http::Response::events": {
+    "en": "c1e3b228b662c8a8",
+    "text": "类型为 `text/event-stream` 的响应。客户端读取时，服务器会调用 `producer`；每次 `sink.send(...)` 都是一个事件。`.status` 和 `.header` 的用法与任何 `Response` 相同。"
+  },
+  "fn.std::http::Status::Internal": {
+    "en": "3bc7ea3c6b5fcc05",
+    "text": "HTTP 500。"
+  },
+  "fn.std::onnx::load": {
+    "en": "c1b9d1a35dda443f",
+    "text": "ONNX 格式的模型，由 ONNX Runtime 在 CPU 上加载，其计算图经过优化，操作会分配到所有核心。仅在 `telvax-onnx` 构建中可用（Linux 和 macOS arm64 的发布资产 `telvax-onnx-*`、镜像标签 `-onnx`，或 `cargo install telvax_cli --features onnx`）；在其他构建中会报错说明这一点。用 Optimum 从 PyTorch 或 Hugging Face 导出的模型（`optimum-cli export onnx`）可以直接运行。"
+  },
+  "fn.std::onnx::ints": {
+    "en": "5c25970ad6796db5",
+    "text": "形状为 `shape`、`values` 按行优先（row-major）排列的 `int64` 张量，供模型使用：token id、注意力掩码、位置。值必须恰好填满该形状，否则会报错并给出两个尺寸。"
+  },
+  "fn.std::onnx::floats": {
+    "en": "2452e76f2a7f0410",
+    "text": "形状为 `shape`、`values` 按行优先（row-major）排列的 `float32` 张量，供模型使用。"
+  },
+  "fn.std::tokenize::load": {
+    "en": "3bad6ad363aee7bf",
+    "text": "从 Hugging Face 模型附带的 `tokenizer.json` 创建的 tokenizer（WordPiece、BPE 或 unigram，包含其归一化规则和特殊 token），与 `AutoTokenizer` 的加载方式相同。仅在带有 `onnx` feature 的构建中可用。"
+  },
+  "fn.std::tokenize::sentencepiece": {
+    "en": "717337dabf98f7da",
+    "text": "从 SentencePiece 模型（`source.spm`）和 `vocab.json` 创建的 unigram tokenizer，MarianMT 模型采用这种方式，因为它们没有 `tokenizer.json`：片段及其分数来自模型，其 id 来自词表，`</s>` 标记每次编码的结束，与 `MarianTokenizer` 相同。仅在带有 `onnx` feature 的构建中可用。"
+  },
+  "type.std::http::Request": {
+    "en": "609ceff84c9e4d32",
+    "text": "`@endpoint` 函数正在响应的请求。给该函数一个此类型的参数即可读取它；它不属于请求负载。"
+  },
+  "type.std::http::Upload": {
+    "en": "1e933c4065b8e260",
+    "text": "`multipart/form-data` 请求中的一个文件，来自 `req.uploads()`。"
+  },
+  "type.std::http::Response": {
+    "en": "826a333d0c6d63a8",
+    "text": "带有状态和头部的响应，供需要返回不止一个状态为 200 的正文的 `@endpoint` 函数使用：`Ok(Response.new(body).status(202).header(\"location\", url))`。正文以 JSON 写入。"
+  },
+  "type.std::http::client::HttpResponse": {
+    "en": "c58ae2664ce40e65",
+    "text": "`std.http.client` 返回的内容：状态、头部和正文。正文以字节形式保存，因此网页、图片或文件都可以：`text()` 将其当作 UTF-8 文本读取，`bytes()` 则按原始形式返回。"
+  },
+  "type.std::onnx::OnnxModel": {
+    "en": "042b5c895f007998",
+    "text": "由 `std.onnx.load(path)` 创建：由 ONNX Runtime 运行的模型。仅在带有 `onnx` feature 的构建中可用。"
+  },
+  "type.std::onnx::OnnxValue": {
+    "en": "45317de9072ef1e1",
+    "text": "供模型使用或由模型返回的张量，按 ONNX Runtime 的方式保存，因此输出可以直接作为输入返回（解码器的缓存），而无需转换成列表。由 `std.onnx.ints` 和 `std.onnx.floats` 创建，或由 `run` 返回。"
+  },
+  "type.std::tokenize::Tokenizer": {
+    "en": "e9dcc845139947e5",
+    "text": "由 `std.tokenize.load` 或 `std.tokenize.sentencepiece` 创建：把文本转换为模型接收的 id，并可转换回来。仅在带有 `onnx` feature 的构建中可用。"
+  },
+  "type.std::tokenize::Encoding": {
+    "en": "5d21f3059b7d99c8",
+    "text": "`Tokenizer.encode` 对文本处理的结果：id、token、每个 token 在文本中的位置以及它所属的词。"
+  },
+  "type.std::http::Next": {
+    "en": "50278590ae77c990",
+    "text": "链中剩余的部分，作为 `@middleware` 函数的第二个参数：`next(req)` 运行下一个中间件和路由，并返回它们的 `Response`，中间件可以修改它（`.header(...)`、`.status(...)`）或原样返回。不调用 `next` 的中间件会用自己的 `Response` 响应，路由不会运行。`next` 只能调用一次。"
+  },
+  "type.std::http::Sink": {
+    "en": "66cbd3320ee7ab3c",
+    "text": "`Response.events` 的生产者接收到的对象。`send(data)` 写入一个事件，`event(name, data)` 写入一个命名事件，`comment(text)` 写入一条注释。"
+  },
+  "type.std::http::Status": {
+    "en": "61f7ba1e839844c2",
+    "text": "带消息的 HTTP 状态。创建状态的函数有 `std.http.Status.BadRequest` 以及 `http` 下列出的其他函数。"
+  }
+}
