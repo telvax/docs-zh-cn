@@ -357,6 +357,8 @@ unused-function = "allow"
 `dependencies`，一个名字列表。请把它提交：这样每台机器使用的版本都相同。当 `telvax.toml` 中有
 它没有覆盖的依赖或要求时，它就过期了，这时 `install`、`check`、`run`、`serve` 和 `build` 会重新锁定。
 
+<a id="native-capabilities"></a>
+
 ## 原生能力
 
 `tvpm` 原生包（包括 `tvpm install onnx-runtime`）请参阅[英文参考文档](https://telvax.github.io/telvax/1.0/reference/cli/#native-capabilities)。
