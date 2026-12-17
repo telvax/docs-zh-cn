@@ -1,3 +1,5 @@
+<a id="the-transitional-static-build"></a>
+
 > 译自 [telvax/telvax@a8d67dd](https://github.com/telvax/telvax/commit/a8d67ddec0cf22a982a658a00e3e4b5bbb1198b3)（`docs/guide/models.md`）。
 
 # 运行预训练模型（ONNX）
