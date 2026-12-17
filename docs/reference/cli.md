@@ -356,3 +356,7 @@ unused-function = "allow"
 `name`、`version`、`source`（`registry` 或 `path+<dir>`；项目本身没有）、注册表包的 `checksum`，以及
 `dependencies`，一个名字列表。请把它提交：这样每台机器使用的版本都相同。当 `telvax.toml` 中有
 它没有覆盖的依赖或要求时，它就过期了，这时 `install`、`check`、`run`、`serve` 和 `build` 会重新锁定。
+
+## 原生能力
+
+`tvpm` 原生包（包括 `tvpm install onnx-runtime`）请参阅[英文参考文档](https://telvax.github.io/telvax/1.0/reference/cli/#native-capabilities)。
