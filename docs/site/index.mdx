@@ -1,6 +1,6 @@
 ---
 title: Telvax
-description: "译自 telvax/telvax@1b9bb66（site/src/content/docs/index.mdx）。一门面向数据、机器学习流水线和 AI 服务的静态类型编译型语言。"
+description: "译自 telvax/telvax@94d3c4f（site/src/content/docs/index.mdx）。一门面向数据、机器学习流水线和 AI 服务的静态类型编译型语言。"
 template: splash
 hero:
   title: telvax
@@ -20,7 +20,7 @@ hero:
       icon: external
 ---
 
-{/* 译自 telvax/telvax@1b9bb6680ccb6c276769f583cb9bd0100730325e（site/src/content/docs/index.mdx）。 */}
+{/* 译自 telvax/telvax@94d3c4f66bf8fcc1f3f4bbd556827c6e55a4dc02（site/src/content/docs/index.mdx）。 */}
 
 ```telvax
 import std.ai.embeddings.OllamaEmbedder
@@ -60,15 +60,15 @@ fn handle(payload: QueryPayload) -> Result[Tensor[f32, 768], Status]:
 curl -fsSL https://raw.githubusercontent.com/telvax/telvax/main/scripts/install.sh | sh
 ```
 
-安装完成后不会打开任何东西：Telvax 是命令行工具，没有窗口，也不是应用。脚本会把
-`telvax` 和 `tvpm` 放到 `~/.telvax/bin`，并且在 macOS 和 Linux 上不会修改你的 `PATH`，所以请把该文件夹加进去并检查：
+然后打开一个新的终端并运行 `telvax --version`。Telvax 是命令行工具：不会打开任何窗口。脚本会校验
+发布归档的校验和，把 `telvax`、`tvpm`（以及随附的 `telvaxup`）放到 `~/.telvax/bin`，并把这个目录加入
+shell 启动文件中的 `PATH`（设置 `TELVAX_NO_MODIFY_PATH=1` 可以跳过）。运行 `telvax doctor`
+可检查这个构建能做什么以及环境是否就绪。
 
-```sh
-export PATH="$HOME/.telvax/bin:$PATH"
-telvax --version
-```
+设置 `TELVAX_METHOD` 可以改用原生包渠道：`apt`、`dnf`、`pacman`、`brew`、`scoop` 或 `winget`；
+也可以用 `telvaxup` 安装和切换多个 Telvax 版本。系统要求、安装选项、更新、卸载及其他安装方式见
+[安装](guide/install/)。
 
-如果没有适用于你的系统的二进制文件，脚本会从源码构建（需要 [Rust](https://rustup.rs)）。
 在 Windows 上，请使用 PowerShell：
 
 ```powershell
