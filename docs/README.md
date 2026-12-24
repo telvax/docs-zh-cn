@@ -1,4 +1,4 @@
-> 译自 [telvax/telvax@2253a54](https://github.com/telvax/telvax/commit/2253a54139c057b14d91eeded2259ee66e3a2148)（`README.md`）。
+> 译自 [telvax/telvax@94d3c4f](https://github.com/telvax/telvax/commit/94d3c4f66bf8fcc1f3f4bbd556827c6e55a4dc02)（`README.md`）。
 
 <div align="center">
 
@@ -11,12 +11,36 @@
 [![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)](#许可证)
 
 [文档](https://telvax.github.io/telvax/) ·
+[安装](guide/install.md) ·
 [导览](guide/tour.md) ·
 [标准库](https://github.com/telvax/telvax/blob/main/docs/reference/std.md) ·
 [命令行](https://github.com/telvax/telvax/blob/main/docs/reference/cli.md) ·
 [讨论区](https://github.com/telvax/telvax/discussions)
 
 </div>
+
+## 安装 —— 预编译，无需构建
+
+下载适用于你系统的稳定版二进制文件（macOS、Linux x86_64/arm64 或 Windows x86_64）。不会在你的机器上编译任何东西。
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/telvax/telvax/main/scripts/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/telvax/telvax/main/scripts/install.ps1 | iex
+```
+
+同一个入口还支持 Homebrew、WinGet、Scoop 以及 Linux 原生仓库
+（`TELVAX_METHOD=apt|dnf|pacman|brew|scoop|winget`），并会把编译器版本管理器 `telvaxup` 与
+`telvax`、`tvpm` 一起安装。
+
+打开一个新的终端并运行 `telvax --version`（或运行 `telvax doctor` 做完整的环境检查）。
+关于 `std.onnx` 构建，参见[模型指南](https://github.com/telvax/telvax/blob/main/docs/guide/models.md)；
+关于 Docker 和 Colab，参见[安装](guide/install.md)和
+[Colab notebook](https://github.com/telvax/telvax/blob/main/benchmarks/fruit-classification/colab.ipynb)。
 
 Telvax 是一门编程语言。你把程序写在以 `.tvx` 结尾的文本文件里，然后用
 `telvax` 命令运行它们，这个命令只需安装一次。它面向处理数据（表、CSV、
@@ -61,7 +85,7 @@ fn handle(payload: QueryPayload) -> Result[Tensor[f32, 768], Status]:
 * **带类型的表。** `Table[Row]` 是一张 Arrow 表，它的列就是 `Row` 的字段；可以读取 CSV、Parquet 和 Arrow，并运行 SQL。
 * **无需胶水代码的服务。** `@endpoint` 把函数变成经过校验的 JSON 路由；`telvax build --serve` 生成一个二进制文件和一个 Dockerfile。
 * **错误就是值。** `Result`、`Option`、`T?`、`?` 运算符以及 `if x is Some(v)`。
-* **自带工具。** 格式化器、能给出精确位置的类型检查器、REPL、带覆盖率的测试运行器、性能分析器、调试器（DAP）、语言服务器、VS Code 扩展、包管理器（`tvpm`）和 Jupyter 内核。
+* **自带工具。** 格式化器、能给出精确位置的类型检查器、REPL、带覆盖率的测试运行器、性能分析器、调试器（DAP）、语言服务器、VS Code 扩展、包管理器（`tvpm`）、版本管理器（`telvaxup`）和 Jupyter 内核；`telvax new`、`init`、`add`、`publish`、`upgrade`、`env` 和 `doctor` 覆盖初次使用的各个步骤。
 * **解释器与原生后端。** 可以立即运行程序，也可以用 MLIR 和 LLVM 编译；还提供面向加速器的 StableHLO 和 PTX 生成器。
 
 ## 你可以构建什么
@@ -83,18 +107,13 @@ fn handle(payload: QueryPayload) -> Result[Tensor[f32, 768], Status]:
 curl -fsSL https://raw.githubusercontent.com/telvax/telvax/main/scripts/install.sh | sh
 ```
 
-安装完成后不会打开任何东西：Telvax 是命令行工具，没有窗口，也不是应用。脚本
-会打印一行信息，并把 `telvax` 和 `tvpm`（包管理器）这两个程序放到 `~/.telvax/bin`。
-在 macOS 和 Linux 上，它不会修改你的 `PATH`，所以请自己把这个文件夹加进去（要长期生效，请把这一行写入 `~/.zshrc` 或 `~/.bashrc`），然后检查：
-
-```sh
-export PATH="$HOME/.telvax/bin:$PATH"
-telvax --version        # prints: telvax, then the version you installed
-```
-
-如果 shell 回答 `command not found: telvax`，说明缺少 `PATH` 这一行。如果没有适用于
-你的系统的二进制文件，脚本会从源码构建（需要 [Rust](https://rustup.rs)），`cargo` 会把
-程序放到 `~/.cargo/bin`。手动构建：`cargo install --locked --path cli`。
+然后打开一个新的终端并运行 `telvax --version`。Telvax 是命令行工具：没有窗口，也不是应用；
+脚本会把 `telvax`、`tvpm`（包管理器）和 `telvaxup`（版本管理器）放到 `~/.telvax/bin`，并把该目录和
+`~/.telvaxup/shims` 加入你的 `PATH`。`telvax upgrade` / `telvax env` 使用 `telvaxup` 安装和切换
+编译器版本；`telvax self update` 更新脚本安装的目录，`telvax self uninstall` 将它卸载。
+设置 `TELVAX_METHOD` 可把安装交给原生包管理器（`apt`、`dnf`、`pacman`、`brew`、`scoop`、`winget`）。
+选项、系统要求以及全部渠道 —— 包括 APT/DNF/Arch 包、Homebrew、WinGet、Scoop 和 `telvaxup` —— 见
+[安装 Telvax](guide/install.md)。
 
 每个系统发布两种构建：完整版 `telvax`（约 50 MB，带 SQL 和 Parquet）
 和 `telvax-lite`（约 10 MB）。lite 版本包含其余的全部功能，内存中的表和 CSV

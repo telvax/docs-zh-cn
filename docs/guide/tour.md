@@ -1,4 +1,4 @@
-> 译自 [telvax/telvax@1c88355](https://github.com/telvax/telvax/commit/1c883558b98a024149553d2ba5265f075fc553be)（`docs/guide/tour.md`）。
+> 译自 [telvax/telvax@94d3c4f](https://github.com/telvax/telvax/commit/94d3c4f66bf8fcc1f3f4bbd556827c6e55a4dc02)（`docs/guide/tour.md`）。
 
 # Telvax 导览
 
@@ -30,12 +30,17 @@ fn main() -> i32:
 
 * 函数外部的 `let` 可以用大写字母书写（`MAX_TEXTS`），它的方法和字段与其他名字的用法相同。
 * `let x = 1` 创建一个不能改变的名字；`var x = 1` 创建一个可以改变的名字（`x += 1`）。
-  `let x: Int = 1` 把类型写出来。函数的最后一个表达式就是它的值，所以
-  只有提前退出时才需要 `return`。
+  `x = 1` 声明一个新的绑定，`var x = 1` 声明一个之后可以改变的绑定；`let x: Int = 1` 把类型写出来。
+  函数的最后一个表达式就是它的值，所以只有提前退出时才需要 `return`。
 * 类型以大写字母开头，与你自己定义的类型一样：`Int`（64 位）、`Float`
-  （64 位）、`Bool`、`Text`、`List[T]`、`Map[K, V]`、`T?`（一个值或 `None`）、`Result[T, E]`、
+  （64 位）、`Bool`、`Text`、`List[T]`、`Map[K, V]`、`Set[T]`、`T?`（一个值或 `None`）、`Result[T, E]`、
   `Tensor[T, dims]` 和 `Table[Row]`（表的列也可以是 `Date` 和 `Timestamp`）。需要指定位宽时：`i8`、`i16`、`i32`、`u8` 到 `u64`、
   `f32`、`f64`。
+* `Map` 的键 —— 以及 `Set` 的元素 —— 可以是 `Text`、整数、`Bool`、枚举、元组，或者字段本身也是合法键的结构体。
+  `Map[(Int, Int), Int]` 可以给网格计数，`Map[(Text, Int), Int]` 可以按用户和日期计数；它们按值比较，而不是按身份比较。
+  `Float` 不能作键：因为 `NaN` 不等于它自己。`Set` 的写法与 Python 类似：`let s = {1, 2, 3}`，空集合写作
+  `let s = set()`，推导式写作 `{f(x) for x in xs if p(x)}`；`s.insert(x)`、`x in s`、`a.union(b)`
+  和 `for x in s` 都不需要 `std.` 前缀。
 * 没有 `->` 的函数返回其最后一个表达式的类型：`fn double(x: Int): x * 2` 返回
   一个 `Int`。方法也是如此（`fn area(self): self.r * self.r`），实现某个
   trait 的方法返回该 trait 为它声明的类型。`main`、测试、endpoint 和泛型
@@ -44,7 +49,65 @@ fn main() -> i32:
 * 控制流：`if` / `elif` / `else`、`while`、`for x in items`、`for i in range(n)`、
   `for i in range(a, b)`、`break`、`continue`、`pass` 和 `return`。`a if cond else b` 是一个
   表达式。`and`、`or`、`not`、`in` 和 `not in` 是运算符。
-* 注释以 `#` 开头。字符串用 `"` 或 `'`，`f"..."` 用来插值 `{expr}`。
+* 递归函数在嵌套调用达到 2000 层时会因栈溢出停止。对于需要更深层数的解析器或树遍历，请给
+  `telvax run` / `test` / `profile` / `repl` 传 `--max-depth N`，或设置 `TELVAX_MAX_DEPTH=N`；
+  目前还没有尾调用优化。
+* 注释以 `#` 开头。字符串用 `"` 或 `'`，`f"..."` 用来插值 `{expr}`。`"""..."""` 可以跨行，
+  原生字符串 `r"..."` 保留反斜杠（用于正则表达式）。
+* 字符串的转义有 `\n`、`\t`、`\r`、`\0`、`\\`（反斜杠）、`\"`、`\'`、`\{` 和 `\}`，以及用十六进制码
+  表示任意 Unicode 字符的 `\u{e9}`（一到六位）。其他任何反斜杠都是错误并会指出具体字符，所以
+  `"\d+"` 会被拒绝：请写 `r"\d+"` 或 `"\\d+"`。
+
+## 脚本模式（RFC 0034）
+
+数据程序可以写得像脚本一样：不需要 `let`、`var`、`?` 或 `type` 声明。
+裸赋值会声明一个新绑定；在返回 `Result` 的函数内部，把一个 `Result` 用在需要其 `Ok`
+类型的地方时，错误会自动传播，并带有产生该错误的调用的位置信息。显式的 `?` 仍然有效，
+在希望传播可见时很有用。在返回 `Result` 的函数之外，把 `Result` 当作 `Ok` 值使用仍是类型错误。
+
+```telvax
+fn preprocess(path):  # the `Ok(..)` tail infers a Result return
+    img = image.load(path)  # Result[Image, Text] -> Image, error propagates
+    small = image.resize(img, 160, 160)
+    Ok(tensor.to_vec(small))
+
+fn demo():
+    fr = frame.read_csv("data.csv")  # Result[Frame, Text] -> Frame
+    for row in fr.rows():  # List[Value], JSON keyed by column name
+        print(row.get("label").unwrap().as_text().unwrap())
+    Ok(())
+```
+
+`@endpoint` 的参数可以不写类型，或写成 `Value`：请求体仍会按 JSON 校验，缺失或类型错误的字段会按名字报告。
+声明了结构体类型的参数则保留更强的检查。`std.json.stringify` 接受 `Frame`、`Value`、`Map` 和结构体，
+因此可以动态构造报告。完整的、用这种方式写出的水果分类流水线见
+`benchmarks/fruit-classification/classify_script.tvx`。
+
+## 运算符
+
+`+`、`-`、`*`、`/`、`//`、`%` 和 `**` 用于数字；`and`、`or` 和 `not` 用于 `Bool` 的逻辑运算。
+整数还支持位运算符：`&`（按位与）、`|`（按位或）、`^`（异或）、`<<`（左移）、`>>`（右移）
+以及一元的 `~`（按位取反）。移位量必须在 0 到 63 位之间，否则会报错。
+
+```telvax
+fn main() -> Int:
+    let read = 1 << 0
+    let write = 1 << 1
+    let both = read | write
+    print(f"{both} {both & read} {both ^ write} {~read}")
+    both
+```
+
+从紧到松的优先级是：`**`、一元 `-` 和 `~`、`* / // %`、`+ -`、`<< >>`、比较、`== !=`、`&`、`^`、`|`、
+`not`、`and`、`or`、`??` 和 `|>`。这里的单个 `|` 是按位或；`|>` 是管道（一个 token），而 `match` 模式
+用 `|` 表示多个选项。`&&` 和 `||` 不是 Telvax 运算符：请写 `and` 和 `or`。
+
+整数运算结果装不下时会因 `integer overflow` 停止；没有 `BigInt`。若要选择其他行为，可以使用方法：
+`x.checked_mul(y)` 给出 `Int?`（溢出时为 `None`），`x.wrapping_add(y)` 按整数位宽回绕，
+`x.saturating_sub(y)` 停在最大值或最小值。`sub`、`mul`、`div` 和 `rem` 也都有这三种形式。
+
+与 Python 不同，余数的符号跟随被除数，除法向零截断：`-5 % 3` 是 `-2`，`-7 / 2` 是 `-3`。
+向下取整除法是单独的运算符：`7 // 2` 是 `3`（`-7 // 2` 是 `-4`）。
 
 ## 命名参数与默认值
 
@@ -110,6 +173,41 @@ fn mean_score(t: Table[Row]) -> f32:
 `std.table.read_csv(path)`、`read_parquet` 和 `read_ipc` 需要写出结果的类型
 （`let t: Table[Row] = ...`），`std.tensor.zeros()`、`from_vec` 和 `reshape` 也一样。
 
+从 Python 传入的这些张量会零拷贝地跨过边界。`telvax.tensor(x)` 通过 `__dlpack__` 接受 NumPy、
+PyTorch 或 JAX 数组，通过 `__arrow_c_array__` 接受 PyArrow 和 Polars，通过 `__array_interface__`
+接受普通数字；`telvax.from_dlpack(x)` 接收 DLPack capsule 或任何导出 capsule 的对象。反向出去时，
+`np.asarray(t)` 使用 `__array_interface__`，而 `torch.from_dlpack(t)` 和 `jax.dlpack.from_dlpack(t)`
+使用张量的 `__dlpack__` capsule。这里只有一块缓冲区，而不是两块，所以任何一侧的写入都会立刻在另一侧可见。
+
+导出的 capsule 会保持缓冲区存活：默认是可写的 `dltensor_versioned` capsule（按要求也可给出旧式的
+`dltensor` capsule，NumPy 导入时是只读的）；如果没人接收它，其析构函数会释放缓冲区，而接收方会把它
+改名为 `used_dltensor_versioned` / `used_dltensor` 并自行调用删除器，从而保证缓冲区只释放一次。
+导入的 capsule 会保持生产者的缓冲区存活，直到最后一个 Telvax 引用消失，即使生产者在导入后立刻
+丢弃自己的数组或 capsule 也是如此。
+只交换 C 连续的张量。在 CPU 上，`kDLCPU` capsule 会被接收为 `Tensor`；那里会拒绝
+`__dlpack__(stream=...)`（`BufferError`）。CUDA capsule（`kDLGPU` 或 `kDLCUDA`）则会被接收为
+`DeviceTensor`：设备指针、形状、dtype 和设备 id 原样保留，生产者的托管张量成为强所有者，因此缓冲区
+不会被复制到主机。`torch.from_dlpack(d)` 随后从 `DeviceTensor.__dlpack__` 拿回同一个指针，后者导出
+带有相同设备 id 的可写 versioned 设备 capsule。与 CPU 一样只有一块缓冲区，所以写入是共享的，
+并且所有者会让内存一直存活，直到 Telvax 张量和所有消费方都用完它。Telvax 不运行 GPU 内核，
+也不同步流（消费方的 `stream` 会被接受并忽略），因此流的顺序由生产者负责。
+NumPy 和 JAX 只走 CPU 路径；不支持的 dtype、非连续布局、其他设备类型，以及设备上的 `copy=True`
+都会给出明确错误，而不是经由主机复制。
+
+对于快速、类似 pandas 的概览，还有一个动态的 `Frame`：对表调用 `describe()` 就能得到，`to_json`
+无需写出行类型即可生成摘要。假设工作目录中有 `data.csv`：
+
+```telvax ignore
+fn main():
+    let df = read_csv("data.csv")
+    df.describe().to_json("profile.json")
+```
+
+JSON 是一个数组，按文件顺序每列一个对象，包含 `column`、`rows`、`nulls`（空单元格）和 `unique`
+（去重并排序后的非空值文本）。这与 pandas 对每列运行 `len`、`isna().sum()` 和 `dropna().unique()`
+得到的摘要相同。`df` 仍然是推断出的 `Table`：当程序需要带类型的列时，请写
+`let t: Table[Row] = read_csv(path)`。`std.frame.columns(df)` 列出列名，写文件需要 `fs.write` 权限。
+
 表有一些保留行类型的方法。它们不需要 SQL，所以在 `telvax-lite` 中也能使用：
 
 ```telvax
@@ -168,6 +266,86 @@ fn report(t: Table[Sale]) -> List[Text]:
 名字推算，与 `select` 相同。未知的列或函数、类型为 `T?` 的列、对文本求和或求平均，以及结果中
 列名重复，都是编译错误。同样的查询用 SQL 仍然可行；`group_by` 在 `telvax-lite` 中也能运行。
 
+### 连接与重塑
+
+`t.left_join(u, on: [...])`、`t.inner_join(u, on: [...])` 和 `t.right_join(u, on: [...])` 连接两张表。
+`on` 是直接写在原地的列名列表，这些列必须同时存在于两张表中且基元类型相同。结果的行类型在检查程序时
+由两个模式推算出来：键列只出现一次，接着依次是第一张表和第二张表的其他列。左连接后第二张表的列是
+`T?`，右连接后第一张表的列是 `T?`，因为某一行可能没有匹配项。与 SQL 一样，空键永远不会匹配。
+
+```telvax
+type Order:
+    id: Int
+    region: Text
+    units: Int
+
+type Region:
+    region: Text
+    manager: Text
+
+fn with_manager(t: Table[Order], u: Table[Region]) -> Table[{id: Int, region: Text, units: Int, manager: Text?}]:
+    t.left_join(u, on: ["region"])
+
+fn only_matched(t: Table[Order], u: Table[Region]) -> u64:
+    t.inner_join(u, on: ["region"]).len()
+```
+
+当键之外的名字在两张表中都存在时，可以传一个后缀（直接写出的文本），或者先重命名该列：
+`t.left_join(u, on: ["region"], "_right")` 会把右侧的 `units` 命名为 `units_right`。
+不传后缀则是编译错误，并指出该列名。这些连接可与 `select`、`group_by`、`filter` 及其他表方法组合，
+无需 SQL 字符串。
+
+`t.pivot(index, column, values, categories)` 把长表变成宽表：每个索引值一行，每个类别与值列的组合
+生成一列 `category_value`，它们都是 `T?`，因为一个索引值不一定具备所有类别。`t.melt(ids, values, variable, value_name)`
+做相反的事，每个输入行和值列生成一行。所有名字都直接写在原地，因此除了这里给出的标注外，结果行
+不需要其他标注：
+
+```telvax
+type Sale:
+    quarter: Text
+    region: Text
+    units: Int
+
+type Wide:
+    quarter: Text
+    north: Int?
+    south: Int?
+
+fn wide(t: Table[Sale]) -> Table[{quarter: Text, north_units: Int?, south_units: Int?}]:
+    t.pivot("quarter", "region", ["units"], ["north", "south"])
+
+fn long(t: Table[Wide]) -> Table[{quarter: Text, region: Text, units: Int?}]:
+    t.melt(["quarter"], ["north", "south"], "region", "units")
+```
+
+索引与类别相同的两行、未知类别、混合的值类型，以及已被占用的结果名都会报错，与 `select` 一样。
+
+时间序列操作同样保持类型化的：`rolling`、`rolling_by` 和 `resample` 把窗口内的行列表交给一个归约函数，
+并把结果放入指定的列。该列的类型由归约函数推算，没有完整窗口的行是空值，所以结果列是 `V?`：
+
+```telvax
+type Reading:
+    at: Timestamp
+    temp: f64?
+
+fn rolling_total(t: Table[Reading]) -> Table[{at: Timestamp, temp: f64?, total: f64?}]:
+    t.rolling("total", 7, ws => ws.map(r => r.temp.unwrap_or(0.0)).sum())
+
+fn daily(t: Table[Reading]) -> Table[{at: Timestamp, total: f64}]:
+    t.resample_in_zone("at", "1d", "total", "America/New_York", ws => ws.map(r => r.temp.unwrap_or(0.0)).sum())
+```
+
+`rolling_by("total", "at", std.time.duration(86400.0), f)` 则取 `(t - duration, t]` 范围内的行。
+`resample` 读取 `Date` 或 `Timestamp` 列，该列必须有序（否则会报错，指出列名和建议使用的 `sort_by`）。
+它的间隔是一个数字加一个单位：`s`、`m`、`h`、`d`、`w`、`mo`（`M` 也表示月）。`resample_in_zone`
+接受一个 IANA 时区：其时间桶遵循当地的墙上时钟，所以跨越夏令时变化的一天是 23 或 25 小时；
+有歧义的墙上时刻取第一次出现，不存在的时刻则报错，与 `std.time` 一致。结果包含桶的起点和归约后的值。
+
+`shift("temp", 1)` 把列向下移动一行，`diff("temp", 1)` 减去前一行的值；两者都会在开头留下空值，
+所以该列必须是 `f64?` 才能容纳它们。`diff` 任意一侧为空时结果为空。`cum_sum` 保持空值为空，
+且不把它加入累计和；`rank` 给出该值在非空值中从 1 开始的位置，并列时取最小名次（pandas 的
+`method="min"`）。夏令时重采样与逐行操作均已用 pandas 3.1.2 对相同输入做过对照验证。
+
 类型为 `T?` 的列可以包含空值：`temp: f64?` 会把 CSV 中的空单元格、Parquet 的空值以及
 `from_rows` 中的 `None` 都读作 `None`，此时 `t.temp` 是一个 `List[f64?]`（不是张量）。没有 `?` 的列
 如果遇到空值，会报错，指出列名并提示写上 `?`。
@@ -184,8 +362,12 @@ fn warm(t: Table[Reading]) -> Table[Reading]:
 `Date` 和 `Timestamp` 是表示日期和时间的列类型。在表中它们是 Arrow 的 `Date32` 和
 `Timestamp(µs, UTC)`，所以 Parquet、SQL 和 PyArrow 看到的是真正的日期。在程序中，值是 ISO-8601 格式的 `Text`：
 `"2026-10-17"` 和 `"2026-10-17T16:53:03Z"`。`from_rows` 和 CSV 接受任何偏移量（`+02:00`）并按 UTC 存储；不是日期的
-文本会报错，提示写成 `YYYY-MM-DD`。目前还没有日期运算：可以比较
-文本、对表排序，或者使用 SQL。
+文本会报错，提示写成 `YYYY-MM-DD`。`std.time.date` 和 `std.time.datetime` 构造这些文本，
+`year`、`month`、`day`、`hour`、`minute`、`second` 和 `weekday` 读取其各部分，`add_days`
+执行日期运算；`std.time.zone_offset`、`in_zone`、`from_zone` 和 `add_days_in_zone` 则支持带夏令时规则的
+IANA 时区。运算符遵循同样的规则：`day + 1` 给 `Date` 加上整数天，`t + d` 和 `t - d` 用 `Duration`
+平移 `Timestamp` 并保持其类型，两个 `Duration` 可以相加、相减和比较，日期和时间戳按其 ISO 文本比较。
+混合类型（例如 `Date + Duration`）会报错。文本仍然可以像以前一样比较和排序，SQL 也适用于这些列。
 
 ```telvax
 type Event:
@@ -195,6 +377,12 @@ type Event:
 
 fn latest(t: Table[Event]) -> Table[Event]:
     t.sort_by_desc("day").head(1)
+
+fn next_day(day: Date) -> Date:
+    day + 1
+
+fn later(at: Timestamp, wait: std.time.Duration) -> Timestamp:
+    at + wait
 ```
 
 `std.table.read_ipc(path)` 和 `write_ipc(table, path)` 读写 Arrow IPC 文件（Feather v2），PyArrow、
@@ -205,8 +393,32 @@ Polars 和 pandas 也能读写这种文件。`read_ipc` 把文件映射到内存
 表可以切成块。`t.split(n)` 给出一个 `List[Table[Row]]`，其中每张表最多 `n` 行；
 它们共享 `t` 的缓冲区，所以不会复制任何数据。`std.table.read_csv_batches(path, n)`、
 `read_parquet_batches` 和 `read_ipc_batches` 直接把文件读成这样的块（不会构建整个
-文件的合并副本），并且需要写出结果的类型：`let parts: List[Table[Row]] = ...`。这些块同时都在
-内存中；目前还没有一次只交出一块的读取器。
+文件的合并副本），并且需要写出结果的类型：`let parts: List[Table[Row]] = ...`。这些块同时都在内存中。
+
+对于无法放进内存的文件，`std.table.lazy_csv(path, n)` 和 `lazy_parquet(path, n)` 会在不解码任何批次的
+情况下打开它。它们返回同样的 `Table[Row]`，行类型写在标注里。`filter`、`map` 和 `take` 添加按批次运行的
+变换，且不改动接收者。在请求结果之前不会读取任何内容：`to_rows` 给出行，`len` 通过流式计数，
+`collect` 把它们合并成一张即时（eager）表。任何其他表操作（`head`、`sql`、`write_csv`、绘图、
+模型拟合）都会走即时表的同一条路径。第二个参数是每批的行数，必须至少为 1。
+
+```telvax
+type Row:
+    id: Int
+    region: Text
+    score: f32
+
+fn sample(path: Text) -> List[Row]:
+    let lazy: Table[Row] = std.table.lazy_parquet(path, 65536)
+    lazy.filter(r => r.region == "north").take(100).to_rows()
+
+fn how_many(path: Text) -> u64:
+    let lazy: Table[Row] = std.table.lazy_csv(path, 65536)
+    lazy.len()
+
+fn all_rows(path: Text) -> Table[Row]:
+    let lazy: Table[Row] = std.table.lazy_csv(path, 65536)
+    std.table.collect(lazy)
+```
 
 ```telvax
 type Row:
@@ -226,6 +438,32 @@ fn total_score(path: Text) -> f32:
 使用 TLS 时是 `grpc+tls://host:port`。两者都需要 `net` 权限，并且需要启用 `flight` 特性的构建
 （`cargo install telvax --features flight`）；已发布的二进制文件不包含该特性，没有它时会
 给出提示。这里只有客户端，没有 Flight 服务器。
+
+## 带类型的向量存储搜索
+
+`VecStore[D, Row]` 在本地把嵌入向量与带类型的元数据行放在一起，不需要额外服务。
+`D` 像张量一样在程序运行前检查，插入的行的类型也会检查。
+`std.vecstore.embed` 是确定性的替代嵌入器（768 维）；真实运行的程序可以改用
+`OllamaEmbedder.embed` 给出的向量。
+
+```telvax
+type Doc:
+    title: Text
+    topic: Text
+
+fn retrieve(question: Text) -> List[(f32, Doc)]:
+    let store: VecStore[768, Doc] = std.vecstore.new(768, "cosine")
+    store.insert(std.vecstore.embed("Telvax types tensor shapes"), Doc(title: "types", topic: "lang"))
+    store.insert(std.vecstore.embed("A vector store keeps embeddings"), Doc(title: "rag", topic: "rag"))
+    let q: Tensor[f32, 768] = std.vecstore.embed(question)
+    store.search(q, 2, d => d.topic == "rag")
+```
+
+`search` 返回 `(score, Row)` 对，最接近的在前，并列时按插入顺序，因此结果可复现。
+`store.remove(id)` 删除 `insert` 给出的 id；`store.len()`、`store.dim()` 和 `store.metric()`
+读取存储信息。`store.save(path)` 写出 safetensors 文件，
+`let s: Result[VecStore[768, Doc], Text] = std.vecstore.load(path)` 将其读回。
+`cosine`、`dot` 和 `l2` 也可直接作为两个 `Tensor[f32, D]` 值上的普通函数使用。
 
 ## HTTP endpoint
 
@@ -300,7 +538,7 @@ fn lookup(text: Text) -> Scores?:
 `stored_at` 表和手动删除都不再需要：
 
 ```telvax ignore
-let cache = std.cache.new(10000, 300.0)
+let cache: Cache[Text, Scores] = std.cache.new(10000, 300.0)
 
 fn lookup(text: Text) -> Scores?:
     cache.get(text)
@@ -309,8 +547,9 @@ fn remember(text: Text, scores: Scores):
     cache.set(text, scores)
 ```
 
-方法有 `get`、`set`、`remove(key)`、`clear()`（返回清除前的条目数）和 `len()`。键是 `Text`。值目前不做类型检查：
-`get` 给出的是所存内容的 option。上限按分片（shard）维护（容量为 10,000 条的缓存有 16 个分片），所以
+方法有 `get`、`set`、`remove(key)`、`clear()`（返回清除前的条目数）和 `len()`。键是 `Text`。标注
+`Cache[Text, Scores]` 给出了值的类型：`set` 会检查值，`get` 给出 `Scores?`。没有标注时值不做检查，
+`get` 给出所存内容的 option。上限按分片（shard）维护（容量为 10,000 条的缓存有 16 个分片），所以
 被淘汰的是它所在分片中最近最少使用的条目。
 
 endpoint 默认以 `200` 和 JSON 形式的值作答。若要选择状态码或添加请求头，请返回 `Response`：
@@ -436,7 +675,7 @@ fn lookup(key: Text) -> Text?:
 ```
 
 `--cors "*"`、`--rate-limit 100/min` 和 `--security-headers` 在每个响应外围加上常用的保护，
-无需反向代理。详情见[命令行参考](https://github.com/telvax/telvax/blob/main/docs/reference/cli.md)。
+无需反向代理。详情见[命令行参考](../reference/cli.md)。
 
 计数器可以带标签，标签是一个 `Map[Text, Text]`：`std.metrics.count("jobs_total", {"status": "done"})` 会被列为
 `jobs_total{status="done"}`，`by` 是第三个参数。名字由字母、数字、`_` 和 `:` 组成，一个计数器最多有
@@ -445,6 +684,9 @@ fn lookup(key: Text) -> Text?:
 会上下变化的数字，例如缓存中的条目数，就是 gauge：`std.metrics.set("cache_size", cache.len())` 每次都会替换它的值，服务器会用 `# TYPE cache_size gauge` 列出它。一个名字要么是计数器，要么是 gauge，不能两者都是。
 `--error-format detail` 把服务器产生的错误写成 `{"detail": ...}`，把不符合其类型的请求体写成 `422`，
 与 FastAPI 一致；默认是 `{"error": ...}` 和 `400`。程序用 `Response` 构造的响应永远不会被改动。
+编写服务时，`telvax serve app.tvx --watch` 会在你每次保存程序文件后在同一端口重新启动服务器。
+如果新版本有错误，错误会被打印出来，旧服务器继续应答；`on_start` 会再次运行，旧服务器内存中的
+内容会丢失。
 运行时失败的函数会以 `500` 和 `Internal server error` 作答；原因连同请求 id 写入日志。
 
 程序可以用 `std.log.debug`、`info`、`warn` 和 `error` 写自己的日志行，格式由 `--log-format` 决定，
@@ -467,7 +709,7 @@ serve:
 `CORS_ORIGINS`，未设置或为空时则是 `*`（默认值是可选的；没有默认值时，这一行等同于不存在）。
 变量的文本按命令行标志的方式读取，所以 `log_format: env("LOG_FORMAT", "json")` 接受 `json` 或 `text`，
 `metrics: env("METRICS")` 在值为 `1` 或 `true` 时开启。`TELVAX_*` 变量或命令行标志优先于该块，而 `--port`、`--host` 以及其他
-关于程序在哪里运行的选项仍然只是命令行标志。完整列表见[命令行参考](https://github.com/telvax/telvax/blob/main/docs/reference/cli.md)。
+关于程序在哪里运行的选项仍然只是命令行标志。完整列表见[命令行参考](../reference/cli.md)。
 
 你自己的中间件包裹每一个请求。标有 `@middleware` 的函数接收请求和 `next`（链中的其余部分），
 并返回一个 `Response`；块中的 `middleware:` 一行列出它们，最外层的在最前面：
@@ -532,7 +774,11 @@ from mathx.vec import dot  # dependency `mathx`, file vec.tvx
 顶层 `let` 的导入方式相同（`from settings import LIMIT`）；它在整个程序中是同一个值，所以在一个模块中
 改变的 `List` 或 `Map` 在所有模块中都会改变。`import util.clamp` 引入同一个名字。名字可以用 `as` 重命名：
 `from util import clamp as limit`、`import util.clamp as limit`、`from std.text import trim as strip`。
-`std` 中的名字不需要导入：`std.text.trim(s)`。模块不是名字：`import util` 是一个错误，
+`std` 中的名字不需要导入：`std.text.trim(s)`。它们也可以用短名字引入：
+`from std.time import now, duration` 引入两个名字，`use std.text.*` 引入一个模块的所有公开项。
+两者都在 HIR 中保留完整路径，因此即使程序写的是 `now()`，诊断、悬停提示或性能分析仍显示
+`std::time::now`。短名字只能有一个含义：从两处导入、或同时又绑定为局部名字，都是错误，
+并会指出两个来源（RFC 0039）。模块不是名字：`import util` 是一个错误，
 会提示你写 `from util import name`。
 
 ```sh
@@ -620,11 +866,11 @@ telvax serve app.tvx --live --allow net,env
 
 | 词 | 允许 |
 |---|---|
-| `fs.read` | `std.fs.read`、`std.fs.exists`、`std.fs.list_dir`、`std.fs.walk`、`read_csv`、`read_parquet`、`read_ipc` 及其 `_batches` 形式 |
-| `fs.write` | `std.fs.write`、`std.fs.create_dir`、`std.fs.remove`、`write_csv`、`write_parquet`、`write_ipc`（`std.fs.copy` 同时需要 `fs.read` 和 `fs.write`） |
+| `fs.read` | `std.fs.read`、`std.fs.read_bytes`、`std.fs.exists`、`std.fs.list_dir`、`std.fs.walk`、`read_csv`、`read_parquet`、`read_ipc` 及其 `_batches` 形式 |
+| `fs.write` | `std.fs.write`、`std.fs.write_bytes`、`std.fs.create_dir`、`std.fs.remove`、`write_csv`、`write_parquet`、`write_ipc`（`std.fs.copy` 同时需要 `fs.read` 和 `fs.write`） |
 | `fs` | `fs.read` 和 `fs.write` |
 | `env` | `std.env.get` |
-| `net` | 使用 `--live` 时的 Ollama、OpenAI 和 PostgreSQL 客户端，以及 `read_flight` / `write_flight` |
+| `net` | 使用 `--live` 时的 Ollama、OpenAI 和 PostgreSQL 客户端、`read_flight` / `write_flight`，以及无论是否 `--live` 都会真实发送请求的 `std.http.client`（`get`、`post` 等） |
 | `all`、`none` | 全部、无 |
 
 不被允许的调用会终止程序，并指出要添加哪个词：
@@ -941,6 +1187,23 @@ fn demo(s: Text) -> u64:
 `std.random.int(1, 6)` 是 1 到 6 之间的整数（两端都包含）。它们来自操作系统，所以这样的 id 适合
 用来命名只应由其所有者读取结果的任务。它们不需要任何权限，也没有随机种子。
 
+当程序每次都需要给出相同的数字时（抽样、划分为训练集和测试集），请使用带种子的生成器：
+同一颗种子在每台机器和每个版本中都给出相同的数字。
+
+```telvax
+fn main():
+    let g = std.random.Generator.new(42)
+    print(f"{g.int(1, 6)}")
+    print(f"{g.float()}")
+    print(f"{g.shuffle([1, 2, 3, 4])}")
+    print(f"{g.sample(["a", "b", "c"], 2)}")
+    print(g.choice(["x", "y"]))
+```
+
+`g.shuffle(items)` 返回一个随机排列的新列表，`g.sample(items, n)` 返回 `n` 个不同的项，
+`g.choice(items)` 返回其中一个。算法是固定的 xoshiro256**，不会在后续版本中改变；
+对于相同种子，这些数字与 NumPy 给出的不同。生成器不是用来生成秘密的：那些请继续使用 `uuid`。
+
 ## 可选值、map 与小函数
 
 ```telvax
@@ -965,6 +1228,10 @@ fn demo(text: Text) -> Int:
   类型标注创建，有 `insert`、`get`、`remove`、`contains_key`、`len`、`is_empty`、`keys` 和
   `values`。与 `List` 一样，副本共享同样的条目。键保持有序；JSON 对象使用
   字符串键。
+* 形状只有在运行时才知道的 JSON 会读入 `std.json.Value`（先 `from std.json import Value`，再写
+  `let v: Result[Value, Text] = std.json.parse(text)`）：用 `get(key)`、`at(i)`、`as_text()`、
+  `as_float()`、`as_int()`、`kind()`、`keys()` 和 `values()` 读取，而 `std.table.from_json(records)`
+  把对象列表按行类型转换成带类型的表，按需要把 `"12.5"` 转成 `Float` 或把 `12` 转成 `Text`。
 * `List` 还有 `sort`（数字、字符串、布尔值）和 `reverse`；`Text` 有 `chars` 和 `lines`。
 * 函数是值。函数的类型写得像去掉名字的函数头：
   `(Int, Int) -> Int`、`() -> Text`、不返回任何东西的写作 `(Int) -> ()`。名字可以保存
@@ -996,7 +1263,7 @@ fn main():
         print(f"{row.region}: {row.revenue}")
 ```
 
-* 标准库的每个函数和方法及其类型，都在[参考文档](https://github.com/telvax/telvax/blob/main/docs/reference/std.md)中。
+* 标准库的每个函数和方法及其类型，都在[参考文档](../reference/std.md)中。
 * `print`、`read_csv`、`read_parquet` 和 `read_ipc` 不需要 `std.` 前缀。`print` 会换行；
   `std.io.print` 写出时不换行。
 * 张量上的方法就是 `std.tensor` 的函数：`x.matmul(w).relu().softmax()`、
