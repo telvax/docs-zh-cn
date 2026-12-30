@@ -127,7 +127,7 @@ fn main():
 上一行：
 
 ```telvax ignore
-answer = prompt |> llm.complete() |> std.text.trim()
+answer = prompt |> llm.complete() |> text.trim()
 
 docs = query
     |> embed()
@@ -150,13 +150,13 @@ docs = query
 
 ```telvax
 fn forward(x, w):
-    x |> std.tensor.matmul(w) |> std.tensor.relu()  # [2,3] x [3,2] -> [2,2], checked
+    x |> tensor.matmul(w) |> tensor.relu()  # [2,3] x [3,2] -> [2,2], checked
 
 fn best(t):
-    t |> std.table.sql("SELECT * FROM t WHERE score > 0.5 ORDER BY score DESC")
+    t |> table.sql("SELECT * FROM t WHERE score > 0.5 ORDER BY score DESC")
 
 fn mean_score(t):
-    std.tensor.mean(t.score)  # a zero-copy column
+    tensor.mean(t.score)  # a zero-copy column
 
 fn main():
     x = tensor.from_rows([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
@@ -370,7 +370,9 @@ fn latest(t: Table[Event]) -> Table[Event]:
 fn next_day(day: Date) -> Date:
     day + 1
 
-fn later(at: Timestamp, wait: std.time.Duration) -> Timestamp:
+import time.Duration
+
+fn later(at: Timestamp, wait: Duration) -> Timestamp:
     at + wait
 ```
 
@@ -392,21 +394,21 @@ Polars 和 pandas 也能读写这种文件。`read_ipc` 把文件映射到内存
 
 ```telvax
 fn sample(path):
-    let lazy: Table[{id: Int, region: Text}] = std.table.lazy_parquet(path, 65536)
+    let lazy: Table[{id: Int, region: Text}] = table.lazy_parquet(path, 65536)
     lazy.filter(r => r.region == "north").take(100).to_rows()
 
 fn how_many(path):
-    let lazy: Table[{id: Int, region: Text}] = std.table.lazy_csv(path, 65536)
+    let lazy: Table[{id: Int, region: Text}] = table.lazy_csv(path, 65536)
     lazy.len()
 
 fn all_rows(path):
-    let lazy: Table[{id: Int, region: Text}] = std.table.lazy_csv(path, 65536)
-    std.table.collect(lazy)
+    let lazy: Table[{id: Int, region: Text}] = table.lazy_csv(path, 65536)
+    table.collect(lazy)
 ```
 
 ```telvax
 fn total_score(path):
-    let parts: List[Table[{id: Int, score: Float}]] = std.table.read_parquet_batches(path, 100000)
+    let parts: List[Table[{id: Int, score: Float}]] = table.read_parquet_batches(path, 100000)
     var sum = 0.0
     for part in parts:
         sum += part.score.sum()
@@ -428,10 +430,10 @@ fn total_score(path):
 
 ```telvax
 fn retrieve(question):
-    store = std.vecstore.new(768, "cosine")
-    store.insert(std.vecstore.embed("Telvax types tensor shapes"), Doc(title: "types", topic: "lang"))
-    store.insert(std.vecstore.embed("A vector store keeps embeddings"), Doc(title: "rag", topic: "rag"))
-    q = std.vecstore.embed(question)
+    store = vecstore.new(768, "cosine")
+    store.insert(vecstore.embed("Telvax types tensor shapes"), Doc(title: "types", topic: "lang"))
+    store.insert(vecstore.embed("A vector store keeps embeddings"), Doc(title: "rag", topic: "rag"))
+    q = vecstore.embed(question)
     store.search(q, 2, d => d.topic == "rag")
 ```
 
@@ -474,7 +476,7 @@ payload，最多只能有一个。`/a/{x}` 和 `/a/{y}` 是同一条路由。
 类型为 `Request` 的参数接收请求。它不属于 payload，最多只能有一个：
 
 ```telvax ignore
-import std.http.Request
+import http.Request
 
 @endpoint(DELETE, "/v1/cache")
 fn clear(req):
@@ -497,7 +499,7 @@ stored_at = {}
 fn lookup(text):
     match stored_at.get(text):
         case Some(t):
-            if std.time.now() - t < 300.0:
+            if time.now() - t < 300.0:
                 cache.get(text)
             else:
                 None
@@ -514,7 +516,7 @@ fn lookup(text):
 `stored_at` 表和手动删除都不再需要：
 
 ```telvax ignore
-cache = std.cache.new(10000, 300.0)
+cache = cache.new(10000, 300.0)
 
 fn lookup(text):
     cache.get(text)
@@ -531,7 +533,7 @@ fn remember(text, scores):
 endpoint 默认以 `200` 和 JSON 形式的值作答。若要选择状态码或添加请求头，请返回 `Response`：
 
 ```telvax ignore
-import std.http.Response
+import http.Response
 
 @endpoint(POST, "/v1/analyze_batch")
 fn submit(input):
@@ -561,7 +563,7 @@ async fn work(id: Text, texts: List[Text]):
 fn start(input):
     id = new_id()
     jobs.insert(id, "running")
-    std.task.spawn(work(id, input.texts))
+    task.spawn(work(id, input.texts))
     Ok(Response.new(Accepted(job_id: id)).status(202))
 ```
 
@@ -580,8 +582,8 @@ fn start(input):
 每个 `sink.send(...)` 就是一个事件，立即发出：
 
 ```telvax ignore
-import std.http.Response
-import std.http.Sink
+import http.Response
+import http.Sink
 
 @endpoint(POST, "/v1/analyze_stream")
 fn stream(input):
@@ -605,9 +607,9 @@ fn stream(input):
 所改变的行数，`query` 把行作为你所写的某个 `type` 的列表返回：
 
 ```telvax ignore
-import std.db.postgres.PostgresClient
+import db.postgres.PostgresClient
 
-db = PostgresClient.connect(std.env.get("DATABASE_URL").unwrap())
+db = PostgresClient.connect(env.get("DATABASE_URL").unwrap())
 
 fn finish(id, result):
     db.execute("UPDATE jobs SET status = $1, result = $2 WHERE id = $3", ("done", result, id))
@@ -637,10 +639,10 @@ fn queued():
 fn lookup(key):
     match cache.get(key):
         case Some(v):
-            std.metrics.count("cache_hit")
+            metrics.count("cache_hit")
             Some(v)
         case None:
-            std.metrics.count("cache_miss")
+            metrics.count("cache_miss")
             None
 ```
 
@@ -685,9 +687,9 @@ serve:
 并返回一个 `Response`；块中的 `middleware:` 一行列出它们，最外层的在最前面：
 
 ```telvax ignore
-import std.http.Next
-import std.http.Request
-import std.http.Response
+import http.Next
+import http.Request
+import http.Response
 
 @middleware
 fn version_header(req, next):
@@ -766,7 +768,7 @@ fn work(item):
     ...
 
 fn run_all(jobs):
-    std.dist.map(jobs, work)
+    dist.map(jobs, work)
 ```
 
 `std.dist.map` 接收顶层函数的*名字*。默认在本地线程上运行；
@@ -858,7 +860,7 @@ telvax serve app.tvx --live --allow net,env
 不需要旁边再放数据文件：
 
 ```telvax
-lexicon = std.fs.embed("lexicons/vader.txt")
+lexicon = fs.embed("lexicons/vader.txt")
 ```
 
 它不需要任何权限，因为文件是在构建时读取的，而不是由运行中的程序读取。不存在的文件，
@@ -944,13 +946,13 @@ fn fake_read(path: Text):
     Ok("from the test")
 
 fn test_total():
-    std.test.mock(price, item => 7)
+    test.mock(price, item => 7)
     assert_eq(total("a"), 14)
-    assert_eq(std.test.calls(price), 1)
+    assert_eq(test.calls(price), 1)
 
 fn test_read():
-    std.test.mock("std.fs.read", fake_read)
-    assert_eq(std.fs.read("any.txt"), Ok("from the test"))
+    test.mock("fs.read", fake_read)
+    assert_eq(fs.read("any.txt"), Ok("from the test"))
 ```
 
 替代者不能调用它所替代的函数。通过方法进行的调用（`x.len()`）不能被
@@ -1168,8 +1170,10 @@ fn main():
 同一颗种子在每台机器和每个版本中都给出相同的数字。
 
 ```telvax
+import random.Generator
+
 fn main():
-    g = std.random.Generator.new(42)
+    g = Generator.new(42)
     print(f"{g.int(1, 6)}")
     print(f"{g.float()}")
     print(f"{g.shuffle([1, 2, 3, 4])}")
@@ -1185,7 +1189,7 @@ fn main():
 
 ```telvax
 fn demo(text):
-    counts = std.map.new()
+    counts = map.new()
     for word in text.split(" "):
         seen = counts.get(word).unwrap_or(0)  # Int?
         counts.insert(word, seen + 1)
