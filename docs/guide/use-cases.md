@@ -94,7 +94,7 @@ curl -XPOST localhost:8080/v1/sentiment -H 'content-type: application/json' -d '
 `|>` 串联：
 
 ```telvax ignore
-answer = prompt |> llm.complete() |> std.text.trim()
+answer = prompt |> llm.complete() |> text.trim()
 ```
 
 ```sh
@@ -112,7 +112,7 @@ telvax serve examples/rag-service.tvx --live   # Ollama, OpenAI and PostgreSQL w
 
 ```telvax
 fn count_words(text):
-    counts = std.map.new()
+    counts = map.new()
     for word in text.to_lowercase().split(" "):
         seen = counts.get(word).unwrap_or(0)
         counts.insert(word, seen + 1)
