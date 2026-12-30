@@ -313,15 +313,17 @@ fn main():
 并把结果放入指定的列。该列的类型由归约函数推算，没有完整窗口的行是空值，所以结果列是 `V?`：
 
 ```telvax
-type Reading:
-    at: Timestamp
-    temp: f64?
-
-fn rolling_total(t: Table[Reading]) -> Table[{at: Timestamp, temp: f64?, total: f64?}]:
+fn rolling_total(t):
     t.rolling("total", 7, ws => ws.map(r => r.temp.unwrap_or(0.0)).sum())
 
-fn daily(t: Table[Reading]) -> Table[{at: Timestamp, total: f64}]:
+fn daily(t):
     t.resample_in_zone("at", "1d", "total", "America/New_York", ws => ws.map(r => r.temp.unwrap_or(0.0)).sum())
+
+fn main():
+    t = table.from_rows([Reading(at: time.datetime(2026, 10, 17, 16, 53, 3), temp: None),
+        Reading(at: time.datetime(2026, 10, 18, 16, 53, 3), temp: 21.5)])
+    print(rolling_total(t))
+    print(daily(t))
 ```
 
 `rolling_by("total", "at", std.time.duration(86400.0), f)` 则取 `(t - duration, t]` 范围内的行。
@@ -340,12 +342,12 @@ fn daily(t: Table[Reading]) -> Table[{at: Timestamp, total: f64}]:
 如果遇到空值，会报错，指出列名并提示写上 `?`。
 
 ```telvax
-type Reading:
-    id: Int
-    temp: f64?
-
-fn warm(t: Table[Reading]) -> Table[Reading]:
+fn warm(t):
     t.filter(r => r.temp.unwrap_or(0.0) > 20.0)
+
+fn main():
+    t = table.from_rows([Reading(id: 0, temp: None), Reading(id: 1, temp: 18.0), Reading(id: 2, temp: 25.0)])
+    print(warm(t))
 ```
 
 `Date` 和 `Timestamp` 是表示日期和时间的列类型。在表中它们是 Arrow 的 `Date32` 和
@@ -359,21 +361,19 @@ IANA 时区。运算符遵循同样的规则：`day + 1` 给 `Date` 加上整数
 混合类型（例如 `Date + Duration`）会报错。文本仍然可以像以前一样比较和排序，SQL 也适用于这些列。
 
 ```telvax
-type Event:
-    id: Int
-    day: Date
-    at: Timestamp?
-
-fn latest(t: Table[Event]) -> Table[Event]:
+fn latest(t):
     t.sort_by_desc("day").head(1)
 
-fn next_day(day: Date) -> Date:
-    day + 1
+fn next_day(day):
+    time.add_days(day, 1)
 
-import time.Duration
-
-fn later(at: Timestamp, wait: Duration) -> Timestamp:
+fn later(at: Timestamp, wait: time.Duration) -> Timestamp:
     at + wait
+
+fn main():
+    e = table.from_rows([Event(id: 1, day: time.date(2026, 10, 17), at: time.datetime(2026, 10, 17, 16, 53, 3))])
+    print(latest(e))
+    print(next_day(time.date(2026, 10, 17)))
 ```
 
 `std.table.read_ipc(path)` 和 `write_ipc(table, path)` 读写 Arrow IPC 文件（Feather v2），PyArrow、
@@ -393,26 +393,33 @@ Polars 和 pandas 也能读写这种文件。`read_ipc` 把文件映射到内存
 模型拟合）都会走即时表的同一条路径。第二个参数是每批的行数，必须至少为 1。
 
 ```telvax
-fn sample(path):
-    let lazy: Table[{id: Int, region: Text}] = table.lazy_parquet(path, 65536)
+fn sample():
+    lazy = table.lazy_parquet("examples/dataframe/sales.parquet", 65536)
     lazy.filter(r => r.region == "north").take(100).to_rows()
 
-fn how_many(path):
-    let lazy: Table[{id: Int, region: Text}] = table.lazy_csv(path, 65536)
+fn how_many():
+    lazy = table.lazy_csv("examples/dataframe/sales.csv", 65536)
     lazy.len()
 
-fn all_rows(path):
-    let lazy: Table[{id: Int, region: Text}] = table.lazy_csv(path, 65536)
+fn all_rows():
+    lazy = table.lazy_csv("examples/dataframe/sales.csv", 65536)
     table.collect(lazy)
+
+fn main():
+    print(sample().len())
+    print(how_many() + all_rows().len())
 ```
 
 ```telvax
-fn total_score(path):
-    let parts: List[Table[{id: Int, score: Float}]] = table.read_parquet_batches(path, 100000)
+fn total_score():
+    parts = table.read_parquet_batches("examples/dataframe/sales.parquet", 100000)
     var sum = 0.0
     for part in parts:
-        sum += part.score.sum()
+        sum += part.price.sum()
     sum
+
+fn main():
+    print(total_score())
 ```
 
 `std.table.read_flight(url, ticket)` 从 Arrow Flight 服务器获取一张表（`DoGet`），
@@ -1144,7 +1151,7 @@ unused-function = "allow"
 ## 字符串与列表
 
 ```telvax
-fn demo(s) -> u64:
+fn demo(s):
     words = s.split(" ")  # List[Text]
     words.push("extra")
     if s.contains("telvax") and not s.starts_with("#"):
@@ -1263,14 +1270,14 @@ Telvax 的版本会在运行之前检查列名和类型。
 ## 错误、元组与迭代器
 
 ```telvax
-fn split_pair(line) -> Result[(Text, Text), Text]:
+fn split_pair(line):
     parts = line.split("=")
     if parts.len() != 2:
         return Err(f"bad line: {line}")
     Ok((parts[0].trim(), parts[1].trim()))
 
-fn port_of(line) -> Result[Int, Text]:
-    let key, value = split_pair(line)?  # `?` returns the Err early
+fn port_of(line):
+    key, value = split_pair(line)?  # `?` returns the Err early
     match value.to_int():
         case Some(n):
             Ok(n)
