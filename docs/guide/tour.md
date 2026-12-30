@@ -12,15 +12,11 @@
 ## 函数、类型与类型推断
 
 ```telvax
-type Point:
-    x: Float
-    y: Float
-
-fn norm(p: Point) -> Float:
+fn norm(p):
     p.x * p.x + p.y * p.y
 
-fn main() -> i32:
-    let p = Point(x: 3.0, y: 4.0)
+fn main():
+    p = Point(x: 3.0, y: 4.0)
     var total = 0  # an untyped literal: its type comes from the uses
     for i in range(10):
         total += i
@@ -90,10 +86,10 @@ fn demo():
 以及一元的 `~`（按位取反）。移位量必须在 0 到 63 位之间，否则会报错。
 
 ```telvax
-fn main() -> Int:
-    let read = 1 << 0
-    let write = 1 << 1
-    let both = read | write
+fn main():
+    read = 1 << 0
+    write = 1 << 1
+    both = read | write
     print(f"{both} {both & read} {both ^ write} {~read}")
     both
 ```
@@ -115,15 +111,12 @@ fn main() -> Int:
 读起来像一句话，只需要常见情形的调用也保持简短：
 
 ```telvax
-type Query:
-    text: Text
-    top_k: Int = 5
-
-fn search(q: Query, limit: Int = 10, rerank: Bool = False) -> List[Text]:
+fn search(q, limit = 10, rerank = False):
     []
 
-let q = Query(text: "tensor shapes")  # top_k is 5
-let hits = search(q, rerank: True)  # limit is 10
+fn main():
+    q = Query(text: "tensor shapes")  # top_k is 5
+    hits = search(q, rerank: True)  # limit is 10
 ```
 
 名字会对照函数进行检查：拼错或重复的名字是编译错误。
@@ -134,9 +127,9 @@ let hits = search(q, rerank: True)  # limit is 10
 上一行：
 
 ```telvax ignore
-let answer = prompt |> llm.complete() |> std.text.trim()
+answer = prompt |> llm.complete() |> std.text.trim()
 
-let docs = query
+docs = query
     |> embed()
     |> store.search(3)
 ```
@@ -156,18 +149,22 @@ let docs = query
 ## 张量与表
 
 ```telvax
-fn forward(x: Tensor[f32, 2, 3], w: Tensor[f32, 3, 2]) -> Tensor[f32, 2, 2]:
+fn forward(x, w):
     x |> std.tensor.matmul(w) |> std.tensor.relu()  # [2,3] x [3,2] -> [2,2], checked
 
-type Row:
-    id: Int
-    score: f32
-
-fn best(t: Table[Row]) -> Table[Row]:
+fn best(t):
     t |> std.table.sql("SELECT * FROM t WHERE score > 0.5 ORDER BY score DESC")
 
-fn mean_score(t: Table[Row]) -> f32:
+fn mean_score(t):
     std.tensor.mean(t.score)  # a zero-copy column
+
+fn main():
+    x = tensor.from_rows([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+    w = tensor.from_rows([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+    print(forward(x, w))
+    t = table.from_rows([Row(id: 1, score: 0.9), Row(id: 2, score: 0.4)])
+    print(best(t))
+    print(mean_score(t))
 ```
 
 `std.table.read_csv(path)`、`read_parquet` 和 `read_ipc` 需要写出结果的类型
@@ -199,7 +196,7 @@ NumPy 和 JAX 只走 CPU 路径；不支持的 dtype、非连续布局、其他�
 
 ```telvax ignore
 fn main():
-    let df = read_csv("data.csv")
+    df = read_csv("data.csv")
     df.describe().to_json("profile.json")
 ```
 
@@ -211,15 +208,16 @@ JSON 是一个数组，按文件顺序每列一个对象，包含 `column`、`ro
 表有一些保留行类型的方法。它们不需要 SQL，所以在 `telvax-lite` 中也能使用：
 
 ```telvax
-type Row:
-    id: Int
-    score: f32
-
-fn top_two(t: Table[Row]) -> Table[Row]:
+fn top_two(t):
     t.sort_by_desc("score").head(2)
 
-fn passed(t: Table[Row]) -> Table[Row]:
+fn passed(t):
     t.filter(r => r.score > 0.5)
+
+fn main():
+    t = table.from_rows([Row(id: 1, score: 0.9), Row(id: 2, score: 0.4)])
+    print(top_two(t))
+    print(passed(t))
 ```
 
 `head(n)` 和 `tail(n)` 取前 `n` 行或后 `n` 行，`sort_by(column)` 和 `sort_by_desc(column)` 按某一
@@ -230,16 +228,15 @@ fn passed(t: Table[Row]) -> Table[Row]:
 检查时验证，结果的行类型由它们推算出来，所以不需要任何标注：
 
 ```telvax
-type Person:
-    id: Int
-    name: Text
-    age: Int
-
-fn names(t: Table[Person]) -> List[Text]:
-    var out: List[Text] = []
+fn names(t):
+    var out = []
     for r in t.select(["name", "id"]):
         out.push(f"{r.id}: {r.name}")
     out
+
+fn main():
+    t = table.from_rows([Row(id: 1, name: "Ada"), Row(id: 2, name: "Alan")])
+    print(names(t))
 ```
 
 列名必须直接写成列表里的文本字面量（不能是变量），不存在的列，或者
@@ -249,16 +246,15 @@ fn names(t: Table[Person]) -> List[Text]:
 每个聚合写成 `column:function`，并成为名为 `<column>_<function>` 的列：
 
 ```telvax
-type Sale:
-    region: Text
-    units: Int
-    price: f64
-
-fn report(t: Table[Sale]) -> List[Text]:
-    var out: List[Text] = []
+fn report(t):
+    var out = []
     for r in t.group_by(["region"], ["units:sum", "price:mean"]).sort_by_desc("units_sum"):
         out.push(f"{r.region}: {r.units_sum} units, {r.price_mean} on average")
     out
+
+fn main():
+    t = table.from_rows([Row(region: "north", units: 3, price: 2.5), Row(region: "south", units: 5, price: 1.0)])
+    print(report(t))
 ```
 
 可用的函数有 `sum`（整数列得到 `Int`，小数列得到 `Float`）、`mean`（`Float`）、`min` 和
@@ -274,20 +270,17 @@ fn report(t: Table[Sale]) -> List[Text]:
 `T?`，右连接后第一张表的列是 `T?`，因为某一行可能没有匹配项。与 SQL 一样，空键永远不会匹配。
 
 ```telvax
-type Order:
-    id: Int
-    region: Text
-    units: Int
-
-type Region:
-    region: Text
-    manager: Text
-
-fn with_manager(t: Table[Order], u: Table[Region]) -> Table[{id: Int, region: Text, units: Int, manager: Text?}]:
+fn with_manager(t, u):
     t.left_join(u, on: ["region"])
 
-fn only_matched(t: Table[Order], u: Table[Region]) -> u64:
+fn only_matched(t, u):
     t.inner_join(u, on: ["region"]).len()
+
+fn main():
+    t = table.from_rows([Left(region: "north", units: 3)])
+    u = table.from_rows([Right(region: "north", manager: "Ada")])
+    print(with_manager(t, u))
+    print(only_matched(t, u))
 ```
 
 当键之外的名字在两张表中都存在时，可以传一个后缀（直接写出的文本），或者先重命名该列：
@@ -301,21 +294,17 @@ fn only_matched(t: Table[Order], u: Table[Region]) -> u64:
 不需要其他标注：
 
 ```telvax
-type Sale:
-    quarter: Text
-    region: Text
-    units: Int
-
-type Wide:
-    quarter: Text
-    north: Int?
-    south: Int?
-
-fn wide(t: Table[Sale]) -> Table[{quarter: Text, north_units: Int?, south_units: Int?}]:
+fn wide(t):
     t.pivot("quarter", "region", ["units"], ["north", "south"])
 
-fn long(t: Table[Wide]) -> Table[{quarter: Text, region: Text, units: Int?}]:
+fn long(t):
     t.melt(["quarter"], ["north", "south"], "region", "units")
+
+fn main():
+    s = table.from_rows([Sale(quarter: "Q1", region: "north", units: 3), Sale(quarter: "Q1", region: "south", units: 5)])
+    print(wide(s))
+    w = table.from_rows([Wide(quarter: "Q1", north: 3, south: 5)])
+    print(long(w))
 ```
 
 索引与类别相同的两行、未知类别、混合的值类型，以及已被占用的结果名都会报错，与 `select` 一样。
@@ -402,31 +391,22 @@ Polars 和 pandas 也能读写这种文件。`read_ipc` 把文件映射到内存
 模型拟合）都会走即时表的同一条路径。第二个参数是每批的行数，必须至少为 1。
 
 ```telvax
-type Row:
-    id: Int
-    region: Text
-    score: f32
-
-fn sample(path: Text) -> List[Row]:
-    let lazy: Table[Row] = std.table.lazy_parquet(path, 65536)
+fn sample(path):
+    let lazy: Table[{id: Int, region: Text}] = std.table.lazy_parquet(path, 65536)
     lazy.filter(r => r.region == "north").take(100).to_rows()
 
-fn how_many(path: Text) -> u64:
-    let lazy: Table[Row] = std.table.lazy_csv(path, 65536)
+fn how_many(path):
+    let lazy: Table[{id: Int, region: Text}] = std.table.lazy_csv(path, 65536)
     lazy.len()
 
-fn all_rows(path: Text) -> Table[Row]:
-    let lazy: Table[Row] = std.table.lazy_csv(path, 65536)
+fn all_rows(path):
+    let lazy: Table[{id: Int, region: Text}] = std.table.lazy_csv(path, 65536)
     std.table.collect(lazy)
 ```
 
 ```telvax
-type Row:
-    id: Int
-    score: f32
-
-fn total_score(path: Text) -> f32:
-    let parts: List[Table[Row]] = std.table.read_parquet_batches(path, 100000)
+fn total_score(path):
+    let parts: List[Table[{id: Int, score: Float}]] = std.table.read_parquet_batches(path, 100000)
     var sum = 0.0
     for part in parts:
         sum += part.score.sum()
@@ -447,15 +427,11 @@ fn total_score(path: Text) -> f32:
 `OllamaEmbedder.embed` 给出的向量。
 
 ```telvax
-type Doc:
-    title: Text
-    topic: Text
-
-fn retrieve(question: Text) -> List[(f32, Doc)]:
-    let store: VecStore[768, Doc] = std.vecstore.new(768, "cosine")
+fn retrieve(question):
+    store = std.vecstore.new(768, "cosine")
     store.insert(std.vecstore.embed("Telvax types tensor shapes"), Doc(title: "types", topic: "lang"))
     store.insert(std.vecstore.embed("A vector store keeps embeddings"), Doc(title: "rag", topic: "rag"))
-    let q: Tensor[f32, 768] = std.vecstore.embed(question)
+    q = std.vecstore.embed(question)
     store.search(q, 2, d => d.topic == "rag")
 ```
 
@@ -469,7 +445,7 @@ fn retrieve(question: Text) -> List[(f32, Doc)]:
 
 ```telvax ignore
 @endpoint(POST, "/v1/score")
-fn score(input: In) -> Result[Out, Status]:
+fn score(input):
     ...
 ```
 
@@ -483,11 +459,11 @@ fn score(input: In) -> Result[Out, Status]:
 
 ```telvax ignore
 @endpoint(GET, "/v1/results/{job_id}")
-fn result(job_id: Text) -> Result[Job, Status]:
+fn result(job_id):
     ...
 
 @endpoint(PUT, "/v1/jobs/{id}/steps/{step}")
-fn update(id: Int, step: Text, input: Patch) -> Result[Job, Status]:
+fn update(id, step, input):
     ...
 ```
 
@@ -501,7 +477,7 @@ payload，最多只能有一个。`/a/{x}` 和 `/a/{y}` 是同一条路由。
 import std.http.Request
 
 @endpoint(DELETE, "/v1/cache")
-fn clear(req: Request) -> Result[Cleared, Status]:
+fn clear(req):
     if req.header("x-admin-token") != Some(token):
         return Err(Status.Unauthorized("invalid token"))
     ...
@@ -515,10 +491,10 @@ fn clear(req: Request) -> Result[Cleared, Status]:
 任务表不需要其他东西：
 
 ```telvax ignore
-let cache: Map[Text, Scores] = {}
-let stored_at: Map[Text, Float] = {}
+cache = {}
+stored_at = {}
 
-fn lookup(text: Text) -> Scores?:
+fn lookup(text):
     match stored_at.get(text):
         case Some(t):
             if std.time.now() - t < 300.0:
@@ -538,12 +514,12 @@ fn lookup(text: Text) -> Scores?:
 `stored_at` 表和手动删除都不再需要：
 
 ```telvax ignore
-let cache: Cache[Text, Scores] = std.cache.new(10000, 300.0)
+cache = std.cache.new(10000, 300.0)
 
-fn lookup(text: Text) -> Scores?:
+fn lookup(text):
     cache.get(text)
 
-fn remember(text: Text, scores: Scores):
+fn remember(text, scores):
     cache.set(text, scores)
 ```
 
@@ -558,8 +534,8 @@ endpoint 默认以 `200` 和 JSON 形式的值作答。若要选择状态码或�
 import std.http.Response
 
 @endpoint(POST, "/v1/analyze_batch")
-fn submit(input: Batch) -> Result[Response, Status]:
-    let job = start(input)
+fn submit(input):
+    job = start(input)
     Ok(Response.new(Accepted(job_id: job.id))
         .status(202)
         .header("location", "/v1/results/" + job.id))
@@ -575,15 +551,15 @@ fn submit(input: Batch) -> Result[Response, Status]:
 服务可以先回复 `202`，稍后再完成，而客户端则轮询：
 
 ```telvax ignore
-let jobs: Map[Text, Text] = {}
+jobs = {}
 
 async fn work(id: Text, texts: List[Text]):
     # ... the slow part ...
     jobs.insert(id, "done")
 
 @endpoint(POST, "/v1/jobs")
-fn start(input: Batch) -> Result[Response, Status]:
-    let id = new_id()
+fn start(input):
+    id = new_id()
     jobs.insert(id, "running")
     std.task.spawn(work(id, input.texts))
     Ok(Response.new(Accepted(job_id: id)).status(202))
@@ -608,8 +584,8 @@ import std.http.Response
 import std.http.Sink
 
 @endpoint(POST, "/v1/analyze_stream")
-fn stream(input: Batch) -> Result[Response, Status]:
-    fn produce(sink: Sink):
+fn stream(input):
+    fn produce(sink):
         for text in input.texts:
             sink.send(score(text))
         sink.event("done", "{}")
@@ -631,19 +607,13 @@ fn stream(input: Batch) -> Result[Response, Status]:
 ```telvax ignore
 import std.db.postgres.PostgresClient
 
-type Job:
-    id: Text
-    status: Text
-    attempts: Int
-    result: Text?
+db = PostgresClient.connect(std.env.get("DATABASE_URL").unwrap())
 
-let db = PostgresClient.connect(std.env.get("DATABASE_URL").unwrap())
-
-fn finish(id: Text, result: Text) -> Result[Int, Text]:
+fn finish(id, result):
     db.execute("UPDATE jobs SET status = $1, result = $2 WHERE id = $3", ("done", result, id))
 
-fn queued() -> Result[List[Job], Text]:
-    let rows: List[Job] = db.query("SELECT id, status, attempts, result FROM jobs WHERE status = $1", ["queued"])?
+fn queued():
+    rows = db.query("SELECT id, status, attempts, result FROM jobs WHERE status = $1", ["queued"])?
     Ok(rows)
 ```
 
@@ -664,7 +634,7 @@ fn queued() -> Result[List[Job], Text]:
 会以它自己的名字列出，比如 `cache_hit`：
 
 ```telvax ignore
-fn lookup(key: Text) -> Text?:
+fn lookup(key):
     match cache.get(key):
         case Some(v):
             std.metrics.count("cache_hit")
@@ -720,11 +690,11 @@ import std.http.Request
 import std.http.Response
 
 @middleware
-fn version_header(req: Request, next: Next) -> Response:
+fn version_header(req, next):
     next(req).header("x-api-version", "1")
 
 @middleware
-fn admin_only(req: Request, next: Next) -> Response:
+fn admin_only(req, next):
     if req.path() == "/admin" and req.header("x-admin-token") != Some(admin_token):
         return Response.new(Denied(detail: "Invalid admin token")).status(401)
     next(req)
@@ -792,10 +762,10 @@ tvpm update                               # newest versions that fit; `tvpm upda
 ## 分布式
 
 ```telvax ignore
-fn work(item: Job) -> Done:
+fn work(item):
     ...
 
-fn run_all(jobs: List[Job]) -> List[Done]:
+fn run_all(jobs):
     std.dist.map(jobs, work)
 ```
 
@@ -830,7 +800,7 @@ enum Shape:
     Rect(Float, Float)
     Empty
 
-fn area(s: Shape) -> Float:
+fn area(s):
     match s:
         case Shape.Circle(r):
             r * r * 3.14159
@@ -839,13 +809,17 @@ fn area(s: Shape) -> Float:
         case Shape.Empty:
             0.0
 
-fn first_over(limit: i32) -> i32:
+fn first_over(limit):
     var found = -1
     for i in range(1, 1000):
         if i * i > limit:
             found = i
             break
     found
+
+fn main():
+    print(area(Shape.Circle(2.0)))
+    print(first_over(20))
 ```
 
 `match` 必须覆盖所有情况（编译器会指出缺失的变体），它也适用于
@@ -884,7 +858,7 @@ telvax serve app.tvx --live --allow net,env
 不需要旁边再放数据文件：
 
 ```telvax
-let lexicon = std.fs.embed("lexicons/vader.txt")
+lexicon = std.fs.embed("lexicons/vader.txt")
 ```
 
 它不需要任何权限，因为文件是在构建时读取的，而不是由运行中的程序读取。不存在的文件，
@@ -896,7 +870,7 @@ let lexicon = std.fs.embed("lexicons/vader.txt")
 带着消息终止它：
 
 ```telvax
-fn double(x: Int) -> Int:
+fn double(x):
     x * 2
 
 fn test_double():
@@ -918,10 +892,10 @@ telvax test                    # the same, in this directory
 无论测试通过与否。
 
 ```telvax
-fn fixture_base() -> Int:
+fn fixture_base():
     10
 
-fn fixture_total(base: Int) -> Int:
+fn fixture_total(base: Int):
     base * 2
 
 fn teardown_total(total: Int):
@@ -941,7 +915,7 @@ fn test_total(base: Int, total: Int):
 剩下的参数仍然是 fixture。
 
 ```telvax ignore
-fn cases_double() -> List[(Int, Int)]:
+fn cases_double():
     [(1, 2), (2, 4), (3, 6)]
 
 fn test_double(x: Int, want: Int):
@@ -960,13 +934,13 @@ fn test_double(x: Int, want: Int):
 测试结束时移除。
 
 ```telvax
-fn price(item: Text) -> Int:
+fn price(item):
     100
 
-fn total(item: Text) -> Int:
+fn total(item):
     price(item) * 2
 
-fn fake_read(path: Text) -> Result[Text, Text]:
+fn fake_read(path: Text):
     Ok("from the test")
 
 fn test_total():
@@ -1019,14 +993,14 @@ coverage (lines that ran / lines with code):
 | `panic!("message")` | 带着该消息终止 |
 
 ```telvax
-fn pick(n: Int) -> Int:
+fn pick(n):
     if n > 0:
         n
     else:
         todo!()
 
 fn test_pick():
-    let x = dbg!(pick(4))  # stderr: pick(4) = 4
+    x = dbg!(pick(4))  # stderr: pick(4) = 4
     assert!(x == 4)
 ```
 
@@ -1168,12 +1142,15 @@ unused-function = "allow"
 ## 字符串与列表
 
 ```telvax
-fn demo(s: Text) -> u64:
-    let words = s.split(" ")  # List[Text]
+fn demo(s) -> u64:
+    words = s.split(" ")  # List[Text]
     words.push("extra")
     if s.contains("telvax") and not s.starts_with("#"):
         return words.len()
     0
+
+fn main():
+    print(demo("hello telvax"))
 ```
 
 `Text`：`len`、`is_empty`、`trim`、`to_lowercase`、`to_uppercase`、`contains`、`starts_with`、
@@ -1192,7 +1169,7 @@ fn demo(s: Text) -> u64:
 
 ```telvax
 fn main():
-    let g = std.random.Generator.new(42)
+    g = std.random.Generator.new(42)
     print(f"{g.int(1, 6)}")
     print(f"{g.float()}")
     print(f"{g.shuffle([1, 2, 3, 4])}")
@@ -1207,16 +1184,21 @@ fn main():
 ## 可选值、map 与小函数
 
 ```telvax
-fn demo(text: Text) -> Int:
-    let counts: Map[Text, Int] = std.map.new()
+fn demo(text):
+    counts = std.map.new()
     for word in text.split(" "):
-        let seen = counts.get(word).unwrap_or(0)  # Int?
+        seen = counts.get(word).unwrap_or(0)  # Int?
         counts.insert(word, seen + 1)
     match counts.get("telvax"):
         case Some(n):
             n
         case None:
             0
+        case _:
+            0
+
+fn main():
+    print(demo("hello telvax"))
 ```
 
 * `T?` 是 `Some(value)` 或 `None`；`match` 必须同时覆盖两者。方法：`is_some`、`is_none`、
@@ -1248,17 +1230,13 @@ fn demo(text: Text) -> Int:
 ## 表与张量的简短写法
 
 ```telvax
-type Sale:
-    id: Int
-    region: Text
-    units: Int
-    price: Float
-
 fn main():
-    let sales: Table[Sale] = read_csv("examples/dataframe/sales.csv")
-    print(f"mean price: {sales.price.mean()}")
+    sales = read_csv("examples/dataframe/sales.csv")
+    mean = sales.sql("SELECT AVG(price) AS mean_price FROM t")
+    for row in mean:
+        print(f"mean price: {row.mean_price}")
 
-    let by_region: Table[{region: Text, revenue: Float}] = sales.sql("SELECT region, SUM(units * price) AS revenue FROM t GROUP BY region")
+    by_region = sales.sql("SELECT region, SUM(units * price) AS revenue FROM t GROUP BY region")
     for row in by_region:
         print(f"{row.region}: {row.revenue}")
 ```
@@ -1281,13 +1259,13 @@ Telvax 的版本会在运行之前检查列名和类型。
 ## 错误、元组与迭代器
 
 ```telvax
-fn split_pair(line: Text) -> Result[(Text, Text), Text]:
-    let parts = line.split("=")
+fn split_pair(line) -> Result[(Text, Text), Text]:
+    parts = line.split("=")
     if parts.len() != 2:
         return Err(f"bad line: {line}")
     Ok((parts[0].trim(), parts[1].trim()))
 
-fn port_of(line: Text) -> Result[Int, Text]:
+fn port_of(line) -> Result[Int, Text]:
     let key, value = split_pair(line)?  # `?` returns the Err early
     match value.to_int():
         case Some(n):
@@ -1296,15 +1274,16 @@ fn port_of(line: Text) -> Result[Int, Text]:
             Err(f"not a number: {value}")
 
 fn main():
-    let xs = [3, 1, 4, 1, 5]
-    let big = xs.filter(x => x > 2).map(x => x * 10)  # [30, 40, 50]
+    xs = [3, 1, 4, 1, 5]
+    big = xs.filter(x => x > 2).map(x => x * 10)  # [30, 40, 50]
     for i, x in xs.enumerate():
         print(f"{i}: {x}")
-    let stack = [1, 2, 3]
+    stack = [1, 2, 3]
     while stack.pop() is Some(top):
         print(f"{top}")
     if xs.first() is Some(first):
         print(f"first = {first}")
+    print(port_of("port=8080"))
 ```
 
 * `Result[T, E]` 有 `is_ok`、`is_err`、`unwrap` 和 `expect("message")`（两者都会带着错误
@@ -1327,19 +1306,19 @@ fn main():
 trait Shape:
     fn area(self) -> Float: ...
 
-    fn describe(self) -> Text:
+    fn describe(self):
         f"area {self.area()}"
 
 type Circle(Shape):
     r: Float
 
-    fn area(self) -> Float:
+    fn area(self):
         self.r * self.r * 3.14159
 
 type Stack[T]:
     items: List[T]
 
-    fn push(self, x: T):
+    fn push(self, x):
         self.items.push(x)
 ```
 
